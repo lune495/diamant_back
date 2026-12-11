@@ -34,3 +34,4 @@ Route::get('/vente/situation', [VenteController::class,'generatePDF2']);
 Route::post('cinetpay_retour_paiement_pack_api', [AchatController::class, 'cinetpay_retour_paiement_pack_api']);
 Route::get('/cinetpay_retour_paiement_pack_client/{transaction_id}', [AchatController::class, 'cinetpay_retour_paiement_pack_client'])->name('cinetpay_retour_paiement_pack_client');
 Route::get('/vente/ticket-pdf-service/{id}', [CaisseController::class,'generatePDF']);
+Route::get('/vente/ticket-pdf-groupe/{ids}', [CaisseController::class,'generateGroupedPDF']);

@@ -275,6 +275,65 @@ class CaisseController extends Controller
     }
 
 
+    /**
+     * Clé d'identité d'un patient pour le regroupement de tickets.
+     * Chaque prestation crée sa propre fiche patient : on compare donc
+     * prénom + nom (sans accents, casse ni espaces superflus).
+     */
+    private static function cleRegroupementPatient($patient)
+    {
+        if (!$patient) {
+            return null;
+        }
+        $texte = trim(($patient->prenom ?? '') . ' ' . ($patient->nom ?? ''));
+        $texte = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($texte));
+        $texte = preg_replace('/\s+/', ' ', $texte);
+        return $texte === '' ? null : $texte;
+    }
+
+    // Un seul ticket regroupant plusieurs prestations d'un même patient
+    public function generateGroupedPDF($ids)
+    {
+        $liste = array_values(array_unique(array_filter(array_map('intval', explode(',', $ids)))));
+        $refus = function ($message) {
+            return response("<div style=\"font-family:sans-serif;padding:40px;text-align:center\"><h2>Ticket groupé impossible</h2><p>" . e($message) . "</p></div>", 422);
+        };
+        if (count($liste) < 2) {
+            return $refus("Sélectionnez au moins deux tickets.");
+        }
+        $services = Service::with(['user', 'patient', 'medecin', 'module', 'type_paiement', 'element_services.type_service'])
+            ->whereIn('id', $liste)->orderBy('id')->get();
+        if ($services->count() !== count($liste)) {
+            return $refus("Un des tickets sélectionnés est introuvable.");
+        }
+        if ($services->contains(fn ($s) => $s->statut_valide === false)) {
+            return $refus("Un ticket annulé ne peut pas être regroupé.");
+        }
+        $cles = $services->map(fn ($s) => self::cleRegroupementPatient($s->patient))->unique();
+        if ($cles->count() !== 1 || $cles->first() === null) {
+            return $refus("Les tickets doivent tous appartenir au même patient.");
+        }
+
+        // Montants par ticket, avec le même calcul que le ticket simple
+        $total = 0;
+        foreach ($services as $service) {
+            $brut = $service->element_services->sum(fn ($el) => $el->type_service->prix ?? 0);
+            $service->brut_calcule = $brut;
+            $service->net_calcule = $brut - (int) ($service->montant_assurance ?? 0) - (float) ($service->remise ?? 0);
+            $total += $service->net_calcule;
+        }
+        $nbActes = $services->sum(fn ($s) => $s->element_services->count());
+        $nbLignesSup = $services->sum(fn ($s) => (!empty($s->taux_assurance) ? 2 : 0) + (!empty($s->remise) ? 1 : 0));
+        $hauteur = 520 + 70 * $services->count() + 26 * ($nbActes + $nbLignesSup);
+
+        $pdf = PDF::loadView("pdf.ticket-groupe", [
+            'services' => $services,
+            'patient'  => $services->first()->patient,
+            'total'    => $total,
+        ]);
+        return $pdf->setPaper([0, 0, 225.772, max(650.197, $hauteur)], 'orientation')->stream();
+    }
+
     public function check_actif_compte($id)
     {
         $user = User::find($id);
