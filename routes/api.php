@@ -35,6 +35,13 @@ use App\Http\Controllers\AchatController;
 // Route::get('/histoires',[HistoireController::class, 'index']);
 
 Route::post('/register',[AuthController::class,'register']);
+// Mode simulation : indique au front sur quelle base travaille le serveur
+Route::get('/mode-simulation', function () {
+    return response()->json([
+        'simulation' => config('database.default') === \App\Http\Middleware\ModeSimulation::CONNEXION,
+        'base'       => \Illuminate\Support\Facades\DB::connection()->getDatabaseName(),
+    ]);
+});
 Route::post('/login',[AuthController::class,'login']);
 Route::put('/users/{id}',[AuthController::class, 'update']);
 
