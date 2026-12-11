@@ -38,6 +38,6 @@ class PatientType extends GraphQLType
     }
     protected function resolvePrenomField($root, array $args)
     {
-        return Outil::toutEnMajuscule(is_array($root) ? $root['nom'] : $root->nom);
+        return Outil::toutEnMajuscule(is_array($root) ? ($root['prenom'] ?? null) : $root->prenom);
     }
 }
