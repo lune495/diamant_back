@@ -87,6 +87,7 @@ class ServiceType extends GraphQLType
         // Part prise en charge par l'assurance, déduite avant les frais espèces
         $montant_assurance = isset($root['montant_assurance']) ? $root['montant_assurance'] : ($root->montant_assurance ?? 0);
         $montant_total = $montant_total - (int) $montant_assurance;
-        return $type_paiement === 3 ? ($montant_total + ($montant_total * 0.01)) - $remise : $montant_total - $remise;
+        $total = $type_paiement === 3 ? ($montant_total + ($montant_total * 0.01)) - $remise : $montant_total - $remise;
+        return (int) round($total);
     }
 }   

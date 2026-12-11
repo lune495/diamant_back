@@ -139,6 +139,8 @@ class CaisseController extends Controller
                     {
                         $montant = $montant + ($montant * 0.01);
                     }
+                    // Montants en francs entiers (colonnes entières en base)
+                    $montant = (int) round($montant);
                     $item->assurance_nom = $taux_assurance !== null ? $assurance_nom : null;
                     $item->taux_assurance = $taux_assurance;
                     $item->montant_brut = $montant_brut;
