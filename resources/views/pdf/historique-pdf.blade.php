@@ -12,42 +12,57 @@
                 <th>Date</th>
                 <th>Nom Patient</th>
                 <th>Service</th>
-                <th>Medecin</th>
+                <th>Remise</th>
+                <th>Montant</th>
+                <!-- <th>Medecin</th> -->
             </tr>
-            <!-- Contenu -->
             {{$montant_total = 0}}
-            {{$montant_total_service = 0}}
-            @php
-                $groupedData = $data->groupBy(function($item) {
-                    return $item->medecin->nom;
-                });
-            @endphp
-            @foreach($groupedData as $medecin => $rows)
+            {{$remise = 0}}
+            @foreach($data as $sum)
                 @php
-                    $rowspan = count($rows);
-                    $firstRow = true;
+                    $remise += $sum->remise;
                 @endphp
-                @foreach($rows as $sum)
-                    @foreach($sum->element_services as $element_service)
-                        {{$montant_total_service = $element_service->type_service->prix}}
-                    @endforeach
-                    {{$montant_total = $montant_total + $montant_total_service}}
-                    <tr>
-                        <td><center>{{ $sum->created_at }}</center></td>
-                        <td>{{\App\Models\Outil::toUpperCase($sum->nom_complet)}}</td>
-                        <td>{{\App\Models\Outil::toUpperCase($sum->module->nom)}}</td>
-                        @if($firstRow)
-                            <td rowspan="{{ $rowspan }}">{{ \App\Models\Outil::toUpperCase($medecin) }}</td>
-                            @php $firstRow = false; @endphp
-                        @endif
-                    </tr>
-                @endforeach
+        @endforeach
+    @foreach($data as $sum)
+    {{$montant_total_service = 0}}
+    @php
+        $typeServicesGrouped = [];
+    @endphp
+
+    {{-- Regrouper les services par nom de type_service --}}
+    @foreach($sum->element_services as $element_service)
+        {{$montant_total_service += $element_service->type_service->prix}}
+        @php
+            $typeServiceName = $element_service->type_service->nom;
+            if (!isset($typeServicesGrouped[$typeServiceName])) {
+                $typeServicesGrouped[$typeServiceName] = 0;
+            }
+            $typeServicesGrouped[$typeServiceName] += $element_service->type_service->prix;
+        @endphp
+    @endforeach
+
+    {{$montant_total = $montant_total + $montant_total_service}}
+    <tr>
+        <td><center>{{ $sum->created_at }}</center></td>
+        <td>{{\App\Models\Outil::toUpperCase($sum->patient->prenom)}} {{\App\Models\Outil::toUpperCase($sum->patient->nom)}}</td>
+        
+        {{-- Afficher les noms des types de services regroupés --}}
+        <td>
+            @foreach($typeServicesGrouped as $typeServiceName => $totalPrix)
+                <span>{{ $typeServiceName }} </span><br>
             @endforeach
+        </td>
+
+        <td>{{$sum->remise}}</td>
+        <td>{{$montant_total_service}}</td>
+    </tr>
+@endforeach
+
             <tr>
                 <td colspan="5">
                     <div>
                         <p class="badge" style="line-height:15px;">Total</p>
-                        <p style="line-height:5px;text-align:center"><center>{{ \App\Models\Outil::formatPrixToMonetaire($montant_total, false, true)}}</center></p>
+                        <p style="line-height:5px;text-align:center"><center>{{ \App\Models\Outil::formatPrixToMonetaire($montant_total - $remise, false, true)}}</center></p>
                     </div>
                 </td>
             </tr>

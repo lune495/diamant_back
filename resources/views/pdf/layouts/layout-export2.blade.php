@@ -63,7 +63,7 @@ body {
 
             <header class = "mb-4" >
                 <div class="header text-center">
-                <!-- <img src="{{asset('app-assets/assets/images/LOGO.png')}}" style="width: 80px; margin-top: 10px;"> <br> -->
+                <img src="{{asset('app-assets/assets/images/logo_diamant_2.png')}}" style="width: 280px; margin-top: 10px;"> <br>
                 </div>
             </header>
             <div class="mt-4">

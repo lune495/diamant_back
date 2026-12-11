@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use GraphQL\Type\Definition\Type;
 use Rebing\GraphQL\Support\Type as GraphQLType;
 use Rebing\GraphQL\Support\Facades\GraphQL;
+use Illuminate\Support\Arr;
 
 class VenteProduitPaginatedType extends GraphQLType
 {

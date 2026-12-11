@@ -60,14 +60,14 @@ class ProduitQuery extends Query
             return
             [
                 'id'                      => $item->id,
-                'image'                   => $item->image,
                 'code'                    => $item->code,
                 'designation'             => $item->designation,
                 'description'             => $item->description,
                 'pa'                      => $item->pa,
                 'pv'                      => $item->pv,
                 'qte'                     => $item->qte,
-                'limite'                  => $item->limite
+                'famille_id'              => $item->famille_id,
+                'famille'                 => $item->famille,
             ];
         });
 

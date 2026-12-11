@@ -21,7 +21,8 @@ class SuiviQuery extends Query
     public function args(): array
     {
         return [
-            'id' => ['type' => Type::int()],
+            'id'            => ['type' => Type::int()],
+            'dossier_id'    => ['type' => Type::int()],
         ];
     }
 
@@ -33,10 +34,18 @@ class SuiviQuery extends Query
             $query = $query->where('id', $args['id']);
         }
 
+        if (isset($args['dossier_id'])) {
+            $query->whereHas('patient', function ($query) use ($args) {
+                $query->whereHas('dossier', function ($query) use ($args) {
+                    $query->where('id', $args['dossier_id']);
+                });
+            });
+        }
+
         $query->orderBy('id', 'desc');
         $query = $query->get();
 
-        return $query->map(function (Service $item) {
+        return $query->map(function (Suivi $item) {
             return [
                 'id'                  => $item->id,
                 'patient'             => $item->patient,

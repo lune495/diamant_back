@@ -34,7 +34,6 @@ class VenteQuery extends Query
     public function resolve($root, $args)
     {
         $query = Vente::with('vente_produits');
-
         if (isset($args['id']))
         {
             $query->where('id', $args['id']);
@@ -51,6 +50,7 @@ class VenteQuery extends Query
         {
             $query->whereIn('id', VenteProduit::where('produit_id', $args['produit_id'])->get(['vente_id']))->get();
         }
+
         if (isset($args['created_at_start']) && isset($args['created_at_end']))
         {
             $from = $args['created_at_start'];
@@ -64,13 +64,17 @@ class VenteQuery extends Query
             $to = date($to.' 23:59:59');
             $query->whereBetween('created_at', array($from, $to));
         }
+
         // Obtenez la date de fermeture la plus récente depuis la table ClotureCaisse
-        $latestClosureDate = ClotureCaisse::orderBy('date_fermeture', 'desc')
-            ->value('date_fermeture');
-        if(isset($latestClosureDate))
-        {
+        $latestClosureDate = ClotureCaisse::orderBy('date_fermeture', 'desc')->value('date_fermeture');
+        // $date_debut = '2025-08-29 00:00:00';
+        // $date_fin = '2025-09-02 23:59:59';
+        if (isset($latestClosureDate)) {
+            // $query = $query->whereBetween('created_at', [$date_debut, $date_fin]);
             $query = $query->whereBetween('created_at', [$latestClosureDate, now()]);
         }
+
+
         $query->orderBy('id', 'desc');
         $query = $query->get();
         return $query->map(function (Vente $item)
@@ -81,7 +85,7 @@ class VenteQuery extends Query
                 'numero'                  => $item->numero,
                 'qte'                     => $item->qte,
                 'montant'                 => $item->montant,
-                'nom_complet'             => $item->nom_client,
+                'nom_complet'             => $item->nom_complet,
                 'montant_ht'              => $item->montant_ht,
                 'montant_ttc'             => $item->montant_ttc,    
                 'montant_taxe'            => $item->montant_taxe,    
@@ -97,9 +101,8 @@ class VenteQuery extends Query
                 'paye'                    => $item->paye,
                 'vente_produits'          => $item->vente_produits,
                 'created_at'              => $item->created_at,
-                'created_at_fr'           => $item->created_at_fr,
+                'created_at_fr'           => $item->created_at_fr
             ];
         });
-
     }
 }

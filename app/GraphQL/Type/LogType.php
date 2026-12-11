@@ -23,6 +23,9 @@ class LogType extends GraphQLType
                 'date'                      => ['type' => Type::string()],
                 'prix'                      => ['type' => Type::int()],
                 'remise'                    => ['type' => Type::int()],
+                'assurance_nom'             => ['type' => Type::string()],
+                'taux_assurance'            => ['type' => Type::int()],
+                'montant_assurance'         => ['type' => Type::int()],
                 'avance'                    => ['type' => Type::int()],
                 'montant'                   => ['type' => Type::int()],
             ];

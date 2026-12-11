@@ -42,6 +42,7 @@ class TypeServiceQuery extends Query
                 'id'                      => $item->id,
                 'nom'                     => $item->nom,
                 'prix'                    => $item->prix,
+                'prix_service'            => $item->prix_service,
                 'module'                  => $item->module
             ];
         });

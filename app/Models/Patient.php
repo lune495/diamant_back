@@ -18,4 +18,8 @@ class Patient extends Model
     {
         return $this->hasMany(Service::class);
     }
+    public  function dossier()
+    {
+        return $this->hasOne(Dossier::class);
+    }
 }

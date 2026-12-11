@@ -5,6 +5,7 @@ use App\Models\Medecin;
 use GraphQL\Type\Definition\Type;
 use Rebing\GraphQL\Support\Facades\GraphQL;
 use Rebing\GraphQL\Support\Type as GraphQLType;
+use App\Models\{Outil};
 
 class MedecinType extends GraphQLType
 {
@@ -29,5 +30,14 @@ class MedecinType extends GraphQLType
     // protected function resolveEmailField($root, array $args)
     // {
     //     return strtolower($root->email);
+    // }
+
+    // protected function resolveNomField($root, array $args)
+    // {
+    //     return Outil::toutEnMajuscule($root->nom);
+    // }
+    // protected function resolvePrenomField($root, array $args)
+    // {
+    //     return Outil::toutEnMajuscule($root->prenom);
     // }
 }

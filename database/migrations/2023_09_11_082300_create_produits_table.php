@@ -11,20 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('produits')) {
             Schema::create('produits', function (Blueprint $table) {
                 $table->id();
                 $table->string('code')->nullable();
                 $table->string('designation')->nullable();
                 $table->string('description')->nullable();
-                $table->string('image')->nullable();
                 $table->integer('pa')->nullable();
                 $table->integer('pv')->nullable();
-                $table->integer('limite')->nullable();
                 $table->integer('qte')->nullable();
                 $table->timestamps();
             });
-        }
     }
 
     /**

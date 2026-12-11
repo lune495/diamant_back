@@ -36,6 +36,7 @@ class TypeServiceController extends Controller
             DB::beginTransaction();
             $item->nom = $request->nom;
             $item->prix = $request->prix;
+            $item->prix_service = $request->prix_service;
             $item->module_id = $request->module_id;
             $montant = 0;
             if (!isset($errors)) 

@@ -21,14 +21,8 @@ class UserType extends GraphQLType
                 'name'                      => ['type' => Type::string()],
                 'email'                     => ['type' => Type::string()],
                 'role_id'                   => ['type' => Type::int()],
+                'actif'                     => ['type' => Type::boolean()],
                 'role'                      => ['type' => GraphQL::type('Role')],
             ];
     }
-
-    // You can also resolve a field by declaring a method in the class
-    // with the following format resolve[FIELD_NAME]Field()
-    // protected function resolveEmailField($root, array $args)
-    // {
-    //     return strtolower($root->email);
-    // }
 }

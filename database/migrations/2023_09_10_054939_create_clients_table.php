@@ -11,7 +11,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('clients')) {
             Schema::create('clients', function (Blueprint $table) {
                 $table->id();
                 $table->string('nom_complet');
@@ -20,7 +19,6 @@ return new class extends Migration
                 $table->string('telephone')->nullable();
                 $table->timestamps();
             });
-        }
     }
 
     /**

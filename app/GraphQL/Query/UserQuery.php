@@ -49,6 +49,7 @@ class UserQuery extends Query
                 'email'                   => $item->email,
                 'role_id'                 => $item->role_id,
                 'role'                    => $item->role,
+                'actif'                   => $item->actif,
             ];
         });
 

@@ -4,23 +4,23 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\{Suivi,Outil};
+use App\Models\{Dossier,Outil};
 
-class SuiviController extends Controller
+class DossierController extends Controller
 {
     //
 
-    private $queryName = "suivis";
+    private $queryName = "dossiers";
 
     public function save(Request $request)
     {
         try 
         {
             $errors =null;
-            $item = new Suivi();
+            $item = new Dossier();
             if (!empty($request->id))
             {
-                $item = Suivi::find($request->id);
+                $item = Dossier::find($request->id);
             }
             // if (empty($request->nom))
             // {
@@ -28,11 +28,10 @@ class SuiviController extends Controller
             // }
             DB::beginTransaction();
             $item->patient_id = $request->patient_id;
-            $item->diagnostic = $request->diagnostic;
-            $item->traitement = $request->traitement;
-            $item->rdv = $request->rdv;
             if (!isset($errors)) 
             {
+                $item->save();
+                $item->numero = "DOC-000{$item->id}";
                 $item->save();
                 $id = $item->id;
                 DB::commit();

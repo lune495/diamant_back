@@ -11,7 +11,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('ventes')) {
             Schema::create('ventes', function (Blueprint $table) {
                 $table->id();
                 $table->string('numero')->nullable()->default('FARMA0');
@@ -29,7 +28,6 @@ return new class extends Migration
                 $table->foreign('taxe_id')->references('id')->on('taxes');
                 $table->timestamps();
             });
-        }
     }
 
     /**

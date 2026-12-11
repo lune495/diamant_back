@@ -29,6 +29,7 @@ class MedecinQuery extends Query
     public function resolve($root, $args)
     {
         $query = Medecin::query();
+        // dd($query->get());
         if (isset($args['id']))
         {
             $query = $query->where('id', $args['id']);

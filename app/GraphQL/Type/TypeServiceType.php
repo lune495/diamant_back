@@ -21,6 +21,7 @@ class TypeServiceType extends GraphQLType
                 'id'                        => ['type' => Type::id(), 'description' => ''],
                 'nom'                       => ['type' => Type::string()],
                 'prix'                      => ['type' => Type::int()],
+                'prix_service'              => ['type' => Type::int()],
                 'module'                    => ['type' => GraphQL::type('Module')],
             ];
     }

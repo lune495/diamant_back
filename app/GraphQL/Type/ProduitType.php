@@ -18,14 +18,14 @@ class ProduitType extends GraphQLType
        return
             [ 
                 'id'                        => ['type' => Type::id(), 'description' => ''],
-                'image'                     => ['type' => Type::string()],
                 'code'                      => ['type' => Type::string()],
                 'designation'               => ['type' => Type::string()],
                 'description'               => ['type' => Type::string()],
                 'pa'                        => ['type' => Type::int()],
                 'pv'                        => ['type' => Type::int()],
                 'qte'                       => ['type' => Type::int()],
-                'limite'                    => ['type' => Type::int()],
+                'famille_id'                => ['type' => Type::int()],
+                'famille'                   => [ 'type' => GraphQL::type('Famille'), 'description' => ''],
 
                 'capital'                   => ['type' => Type::string()],
                 'nbr_produit'               => ['type' => Type::string()],

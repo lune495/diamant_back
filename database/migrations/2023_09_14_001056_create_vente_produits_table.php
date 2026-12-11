@@ -11,7 +11,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('vente_produits')) {
             Schema::create('vente_produits', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('produit_id');
@@ -23,7 +22,6 @@ return new class extends Migration
                 $table->integer('prix_vente');
                 $table->timestamps();
             });
-        }
     }
 
     /**

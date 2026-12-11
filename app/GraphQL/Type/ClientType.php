@@ -21,7 +21,7 @@ class ClientType extends GraphQLType
                 'nom_complet'               => ['type' => Type::string()],
                 'email'                     => ['type' => Type::string()],
                 'adresse'                   => ['type' => Type::string()],
-                'telephone'                 => ['type' => Type::int()]
+                'telephone'                 => ['type' => Type::string()]
             ];
     }
 

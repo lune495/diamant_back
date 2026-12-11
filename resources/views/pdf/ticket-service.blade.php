@@ -76,16 +76,16 @@
                 <br>
 
                 <div style="font-size: 10px;font-weight:bold">
-                    <img src="{{asset('app-assets/assets/images/LOGO.PNG')}}" style="width: 80px; margin-top: 10px;"> <br>
+                    <img src="{{asset('app-assets/assets/images/logo_diamant_2.png')}}" style="width: 180px; margin-top: 10px;"> <br>
                     <!--IMAARA-->
                 </div>
 
                 <div style="margin:10px 0">
-                            Centre Medico Social
-                    CHIFAA No 023 Parcelles Assainies-Unité 24
+                            Clinique Medical
+                            951 Tivaouane Peulh
                 </div>
                 <div style="margin:10px 0">
-                    TEL : 33 821 25 12 / 77 270 72 22
+                    TEL : 77 735 62 09 / Fax: 76 870 70 30
                 </div>
                 ************************
                 {{-- <div style="margin:7px 0">
@@ -96,7 +96,7 @@
                 Medecin : Dr {{ isset($service->medecin) ? $service->medecin->nom : "NEANT"}}
                 </div>
                 <div style="margin:7px 0">
-                    Patient(e) : {{ isset($service->nom_complet) ? \App\Models\Outil::toUpperCase($service->nom_complet) : "No ref"}}
+                    Patient(e) : {{ isset($service->patient) ? \App\Models\Outil::toUpperCase($service->patient->prenom. ' ' .$service->patient->nom) : "No ref"}}
                 </div>
                 ************************
 
@@ -121,6 +121,20 @@
                             </tr>
                         @endforeach
                     </tbody>
+                    @if(!empty($service->taux_assurance))
+                    <tr>
+                        <td>Assurance : </td>
+                        <td>{{$service->assurance_nom}} ({{$service->taux_assurance}}%)</td>
+                    </tr>
+                    <tr>
+                        <td>Pris en charge : </td>
+                        <td>- {{\App\Models\Outil::formatPrixToMonetaire($service->montant_assurance, false, false)}}</td>
+                    </tr>
+                    <tr>
+                        <td>Part patient ({{100 - $service->taux_assurance}}%) : </td>
+                        <td>{{\App\Models\Outil::formatPrixToMonetaire($montant - $service->montant_assurance, false, false)}}</td>
+                    </tr>
+                    @endif
                     <tr>
                         <td>Remise : </td>
                         <td>{{$service->remise}}</td>
@@ -133,7 +147,10 @@
                     <tbody>
                     <tr>
                         <td style="text-align:left">Total </td>
-                        <td style="padding : 10px 0;text-align:left">  {{\App\Models\Outil::formatPrixToMonetaire($montant - $service->remise, false, true)}}</td>
+                        <td style="padding : 10px 0;text-align:left">  {{\App\Models\Outil::formatPrixToMonetaire($montant - ($service->montant_assurance ?? 0) - $service->remise, false, true)}}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:left">Payé {{$service->type_paiement->id == 3 ? 'en' : 'via'}} {{$service->type_paiement->designation}}  </td>
                     </tr>
                     </tbody>
                 </table>

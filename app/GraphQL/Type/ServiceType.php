@@ -23,10 +23,17 @@ class ServiceType extends GraphQLType
                 'nom_complet'               => ['type' => Type::string()],
                 'nature'                    => ['type' => Type::string()],
                 'montant'                   => ['type' => Type::int()],
+                'statut_valide'             => ['type' => Type::boolean()],
                 'adresse'                   => ['type' => Type::string()],
                 'remise'                    => ['type' => Type::int()],
                 'montant_total'             => ['type' => Type::int()],
+                'assurance_nom'             => ['type' => Type::string()],
+                'taux_assurance'            => ['type' => Type::int()],
+                'montant_brut'              => ['type' => Type::int()],
+                'montant_assurance'         => ['type' => Type::int()],
+                'montant_patient'           => ['type' => Type::int()],
                 'medecin'                   => ['type' => GraphQL::type('Medecin')],
+                'type_paiement'             => ['type' => GraphQL::type('TypePaiement')],
                 'user'                      => ['type' => GraphQL::type('User')],
                 'patient'                   => ['type' => GraphQL::type('Patient')],
                 'module'                    => ['type' => GraphQL::type('Module')],
@@ -64,11 +71,22 @@ class ServiceType extends GraphQLType
         {
             $remise = $root['remise'];
         }
+        if (!isset($root['type_paiement']))
+        {
+            $type_paiement = $root->type_paiement->id;
+        }
+        else
+        {
+            $type_paiement = $root['type_paiement']['id'];
+        }
         $element_services = ElementService::where('service_id',$root['id'])->get();
         $montant_total = 0;
         foreach($element_services as $element_service){
             $element_service->type_service ? $montant_total = $montant_total + $element_service->type_service->prix : "";
         }
-        return $montant_total - $remise;
+        // Part prise en charge par l'assurance, déduite avant les frais espèces
+        $montant_assurance = isset($root['montant_assurance']) ? $root['montant_assurance'] : ($root->montant_assurance ?? 0);
+        $montant_total = $montant_total - (int) $montant_assurance;
+        return $type_paiement === 3 ? ($montant_total + ($montant_total * 0.01)) - $remise : $montant_total - $remise;
     }
 }   

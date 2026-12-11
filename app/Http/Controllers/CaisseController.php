@@ -18,6 +18,7 @@ class CaisseController extends Controller
 
     public function save(Request $request)
     {
+        //dd($request->all());
         try 
         {
             $errors =null;
@@ -42,9 +43,41 @@ class CaisseController extends Controller
             {
                 $errors = "Renseignez le prénom du patient";
             }
+
+            if (empty($request->date_naissance))
+            {
+                $errors = "Renseignez la date de naissance";
+            }
+
+            if (empty($request->telephone))
+            {
+                $errors = "Renseignez le telephone";
+            }
+
+            // Assurance : nom et taux de prise en charge (50, 60, … 100 %) vont ensemble
+            $assurance_nom = trim((string) $request->assurance_nom);
+            $taux_assurance = $request->taux_assurance !== null && $request->taux_assurance !== '' ? (int) $request->taux_assurance : null;
+            if ($assurance_nom !== '' || $taux_assurance !== null)
+            {
+                if ($assurance_nom === '')
+                {
+                    $errors = "Renseignez le nom de l'assurance";
+                }
+                elseif (!in_array($taux_assurance, [50, 60, 70, 80, 90, 100], true))
+                {
+                    $errors = "Choisissez le taux de prise en charge de l'assurance (50 à 100 %)";
+                }
+            }
+
+             // Si des erreurs sont présentes, retour immédiat
+            if (!empty($errors)) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => $errors,
+                ], 400); // 400 Bad Request
+            }
             $str_json_type_service = json_encode($request->type_services);
             $type_service_tabs = json_decode($str_json_type_service, true);
-
             // Ajoutez un verrouillage de la table factice pour éviter les opérations concurrentes.
             // DB::table('service_locks')->lockForUpdate()->get();
             DB::beginTransaction();
@@ -52,57 +85,104 @@ class CaisseController extends Controller
             $patient->prenom = $request->prenom;
             $patient->adresse = $request->adresse;
             $patient->telephone = $request->telephone;
+            $patient->date_naissance = $request->date_naissance;
             $patient->save();
             $id_patient = $patient->id;
             $item->patient_id = $id_patient ;
             $item->montant = $request->montant;
-            $item->adresse = $request->adresse;
             $item->remise = $request->remise;
+            $item->type_paiement_id = $request->type_paiement_id;
             $item->medecin_id = $request->medecin_id;
             $item->module_id = $request->module_id;
             $item->user_id = $user->id;
+
             $montant = 0;
             if (!isset($errors)) 
             {
                 $item->save();
                 $id = $item->id;
-                if($item->save())
-                {
                     foreach ($type_service_tabs as $type_service_tab) 
                     {
+
                         $tpc = TypeService::find($type_service_tab['type_service_id']);
                         if (!isset($tpc)) {
                         $errors = "Type  Service inexistant";
                         }
+
                         $element_service = new ElementService();
                         $element_service->service_id =  $id;
                         $element_service->type_service_id =  $type_service_tab['type_service_id'];
                         $element_service->save();
+
                         if($element_service->save())
                         {
-                            $montant  = $montant + $element_service->type_service->prix;
+                            $montant  += $element_service->type_service->prix;
                         }
                     }
+
+                    if (!empty($errors)) {
+                        DB::rollback();
+                        return response()->json([
+                            'data' => null,
+                            'errors' => $errors,
+                        ], 400);
+                    }
+                    // Répartition assurance / patient sur le montant des actes
+                    $montant_brut = $montant;
+                    $montant_assurance = 0;
+                    if ($taux_assurance !== null)
+                    {
+                        $montant_assurance = (int) round($montant_brut * $taux_assurance / 100);
+                    }
+                    $montant = $montant_brut - $montant_assurance; // part du patient
+                    if($request->type_paiement_id == 3)
+                    {
+                        $montant = $montant + ($montant * 0.01);
+                    }
+                    $item->assurance_nom = $taux_assurance !== null ? $assurance_nom : null;
+                    $item->taux_assurance = $taux_assurance;
+                    $item->montant_brut = $montant_brut;
+                    $item->montant_assurance = $montant_assurance;
+                    $item->montant_patient = (int) round($montant - (float) $item->remise);
+                    $item->save();
                     $log->designation = $item->module->nom;
                     $log->id_evnt = $id;
-                    $log->date = $item->created_at;
+                    $log->date = $request->date_caisse_anterieur ? $request->date_caisse_anterieur : $item->created_at;
                     $log->prix = $montant;
                     $log->remise = $item->remise;
                     $log->montant = $item->montant;
+                    $log->assurance_nom = $item->assurance_nom;
+                    $log->taux_assurance = $item->taux_assurance;
+                    $log->montant_assurance = $montant_assurance;
                     $log->user_id = $user->id;
                     $log->save();
-                }
                 DB::commit();
                 return  Outil::redirectgraphql($this->queryName, "id:{$id}", Outil::$queries[$this->queryName]);
             }
-            if (isset($errors))
-            {
-                throw new \Exception('{"data": null, "errors": "'. $errors .'" }');
-            }
         } catch (\Throwable $e) {
-                DB::rollback();
-                return $e->getMessage();
+            DB::rollback();
+            return response()->json([
+                'data' => null,
+                'errors' => [$e->getMessage()],
+            ], 500); // 500 Internal Server Error
         }
+    }
+
+    public function annuler_ticket($id)
+    {
+        $service = Service::find($id);
+        $service->statut_valide = false;
+        $service->save();
+        if (!$service) {
+            return response()->json(['message' => 'Service non trouvé'], 404);
+        };
+        $log = Log::where('id_evnt', $service->id)->where('designation', $service->module->nom)->first();
+        if (!$log) {
+            return response()->json(['message' => 'Log non trouvé'], 404);
+        }
+        $log->statut_valide = false;
+        $log->save();
+        return Outil::redirectgraphql("services", "id:{$id}", Outil::$queries["services"]);
     }
     public function closeCaisse(Request $request)
     {
@@ -141,6 +221,7 @@ class CaisseController extends Controller
                         });
                     })
                     ->where('created_at', '<=', now())
+                    ->where('statut_valide', true)
                     ->groupBy('designation')
                     ->orderBy('designation')
                     ->get();
@@ -181,7 +262,7 @@ class CaisseController extends Controller
     public function generatePDF($id)
     {
         $results = [];
-        $service = Service::with(['user','medecin','module','element_services.type_service'])->find($id);
+        $service = Service::with(['user','patient','medecin','module','element_services.type_service'])->find($id);
         $results['nom_module'] = Module::find($service->module_id)->nom ?? '';
         if($service!=null)
         {
@@ -192,6 +273,31 @@ class CaisseController extends Controller
          //  return $pdf->stream();
         }
     }
+
+
+    public function check_actif_compte($id)
+    {
+        $user = User::find($id);
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Utilisateur introuvable.'
+            ], 404);
+        }
+
+        $user->actif = !$user->actif;
+        $user->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $user->actif 
+                ? 'Compte activé avec succès.' 
+                : 'Compte désactivé avec succès.',
+            'user' => $user,
+        ], 200);
+    }
+    
     public function generatePDF3($id)
     {
         $results = [];
@@ -225,7 +331,7 @@ class CaisseController extends Controller
         if (is_null($end)) {
             $end = now();
         }
-        $data = Service::with(['user','medecin','module','element_services.type_service'])
+        $data = Service::with(['user','medecin','patient','module','element_services.type_service'])
                           ->where('module_id',$module_id)->whereBetween('created_at', [$start, $end])->get();
         $results['nom_module'] = Module::find($module_id)->nom ?? '';
         $results['data'] = $data;
@@ -261,6 +367,154 @@ class CaisseController extends Controller
         }   
     }
 
+    function prestation_medecin_stats(int $medecin_id, $start = null, $end = null, bool $onlyValid = true)
+    {
+        // determine date range
+        if (is_null($start)) {
+            $latest = DB::table('cloture_caisses')
+                ->select(DB::raw('MAX(date_fermeture) AS latest'))
+                ->whereNotNull('date_fermeture')
+                ->first();
+
+            $start = ($latest && $latest->latest) ? $latest->latest : "1900-01-01 00:00:00";
+        }
+        $end = $end ?? now();
+
+        // 1) Infos médecin
+        $medecin = DB::table('medecins as m')
+            ->leftJoin('modules as mo', 'mo.id', '=', 'm.module_id')
+            ->select([
+                'm.id',
+                'm.nom',
+                'm.prenom',
+                'm.module_id',
+                'mo.nom as module_nom',
+            ])
+            ->where('m.id', $medecin_id)
+            ->first();
+
+        if (!$medecin) {
+            return [
+                'ok' => false,
+                'message' => 'Médecin introuvable',
+                'medecin' => null,
+                'start' => $start,
+                'end' => $end,
+                'services' => [],
+                'totaux' => ['avant_remise' => 0, 'remises' => 0, 'apres_remise' => 0],
+            ];
+        }
+
+        // 2) Query principal : service x prestation (type_service)
+        $q = DB::table('services as s')
+            ->join('element_services as es', 'es.service_id', '=', 's.id')
+            ->join('type_services as ts', 'ts.id', '=', 'es.type_service_id')
+            ->leftJoin('modules as ms', 'ms.id', '=', 's.module_id') // module du service
+            ->select([
+                's.id as service_id',
+                's.ref',
+                's.created_at as date_service',
+                's.updated_at',
+                's.user_id',
+                's.patient_id',
+                's.statut_valide',
+                's.remise',
+
+                'ms.id as module_service_id',
+                'ms.nom as module_service_nom',
+
+                'ts.id as type_service_id',
+                'ts.nom as type_service_nom',
+                'ts.prix as prix',
+                // 'ts.prix_service as prix',
+                'ts.module_id as type_service_module_id',
+            ])->where('s.medecin_id', $medecin_id)->whereBetween('s.created_at', [$start, $end]);
+
+        if ($onlyValid) {
+            $q->where('s.statut_valide', true);
+        }
+
+        $rows = $q->orderByDesc('s.created_at')->get();
+
+        // 3) Structuration + calculs (remise = montant fixe, prix = ts.prix)
+        $services = [];
+        $totalGlobalAvantRemise = 0.0;
+        $totalGlobalRemises = 0.0;
+        $totalGlobalApresRemise = 0.0;
+
+        foreach ($rows as $r) {
+            $serviceId = (int) $r->service_id;
+
+            if (!isset($services[$serviceId])) {
+                $services[$serviceId] = [
+                    'service_id' => $serviceId,
+                    'ref' => $r->ref,
+                    'date_service' => $r->date_service,
+                    'updated_at' => $r->updated_at,
+                    'user_id' => $r->user_id,
+                    'patient_id' => $r->patient_id,
+                    'statut_valide' => (bool) $r->statut_valide,
+                    'remise' => (float) $r->remise,
+
+                    'module' => [
+                        'id' => $r->module_service_id,
+                        'nom' => $r->module_service_nom,
+                    ],
+
+                    'prestations' => [],
+                    'total_avant_remise' => 0.0,
+                    'total_apres_remise' => 0.0,
+                ];
+            }
+
+            $prix = (float) ($r->prix ?? 0);
+
+            $services[$serviceId]['prestations'][] = [
+                'type_service_id' => (int) $r->type_service_id,
+                'nom' => $r->type_service_nom,
+                'prix' => $prix,
+                'module_id' => (int) $r->type_service_module_id,
+            ];
+
+            $services[$serviceId]['total_avant_remise'] += $prix;
+        }
+
+        foreach ($services as &$s) {
+            $avant = (float) $s['total_avant_remise'];
+            $remise = (float) $s['remise'];
+
+            $remiseEffective = min($remise, $avant);     // évite remise > total
+            $apres = max(0, $avant - $remiseEffective);  // évite négatif
+
+            $s['remise_effective'] = $remiseEffective;
+            $s['total_apres_remise'] = $apres;
+
+            $totalGlobalAvantRemise += $avant;
+            $totalGlobalRemises += $remiseEffective;
+            $totalGlobalApresRemise += $apres;
+        }
+        unset($s);
+
+        return view('medecins.prestations', [
+            'ok' => true,
+            'message' => 'OK',
+            'medecin' => $medecin,
+            'start' => $start,
+            'end' => $end,
+            'onlyValid' => $onlyValid,
+            'services' => array_values($services),
+            'totaux' => [
+                'avant_remise' => $totalGlobalAvantRemise,
+                'remises' => $totalGlobalRemises,
+                'apres_remise' => $totalGlobalApresRemise,
+            ],
+            'meta' => [
+                'nb_services' => count($services),
+                'nb_lignes_prestations' => count($rows),
+            ],
+        ]);
+    }
+
     public function generatePDF2()
     {
         // Calculez le montant total de la caisse à la fermeture (par exemple, en ajoutant les montants des consultations non facturées)
@@ -293,7 +547,7 @@ class CaisseController extends Controller
                 // dd($results);
         } else {
             $data = DB::table('logs')
-                ->select('designation', DB::raw('SUM(prix - remise) AS total_prix'))
+                ->select('designation', DB::raw('SUM(prix - remise) AS total_prix'),DB::raw('SUM(remise) AS total_remise'))
                 ->where(function ($query) {
                     $query->where('created_at', '>=', function ($subQuery) {
                         $subQuery->select('date_fermeture')
@@ -302,8 +556,9 @@ class CaisseController extends Controller
                             ->limit(1);
                     });
                 })
-                ->where('created_at', '<=', now())
+                ->where('date', '<=', now())
                 ->where('designation','!=','pharmacie')
+                ->where('statut_valide', true)
                 ->groupBy('designation')
                 ->orderBy('designation')
                 ->get();
@@ -317,7 +572,7 @@ class CaisseController extends Controller
                 // PHARMACIE
                 $pharmacie = DB::table('ventes')
                 ->select(DB::raw('SUM(montant) AS montant'))
-                ->where('paye',true)
+                // ->where('paye',true)
                 ->whereBetween('created_at', [$latestClosureDate ? $latestClosureDate->latest_date_fermeture : "0000-00-00 00:00:00", now()])
                 ->get();
                 $pharmacie = $pharmacie->first()->montant;
@@ -379,14 +634,15 @@ class CaisseController extends Controller
                 // $results['derniere_date_fermeture'] = "2024-07-05 14:03:58";
                 // $results['current_date'] = "2024-07-06 07:43:07";
          }
+        //  dd($data);
         $pdf = PDF::loadView("pdf.situation-pdf",$results);
         return $pdf->stream();
     }
-    public function FiltreSituationParDate($start,$end)
+    public function FiltreSituationParDate($start,$end,$id)
     {
         // Sortir manuellement la situation
                 $data = DB::table('logs')
-                ->select('designation', DB::raw('SUM(prix) AS total_prix'))
+                ->select('designation', DB::raw('SUM(prix) AS total_prix'), DB::raw('SUM(remise) AS total_remise'))
                 // ->where(function ($query) {
                 //     $query->where('created_at', '>=', function ($subQuery) {
                 //         $subQuery->select('date_fermeture')
@@ -399,10 +655,46 @@ class CaisseController extends Controller
                 ->whereBetween('created_at', [$start, $end])
                 // ->where('statut_pharma','=',false)
                 ->where('designation', '!=', 'pharmacie')
+                ->where('statut_valide', true)
                 ->groupBy('designation')
                 ->orderBy('designation')
                 ->get();
 
+                $caisse_impayé = DB::table('services')
+                ->select('*')
+                ->where('statut_valide', false)
+                ->whereBetween('created_at', [$start, $end])
+                ->get();
+                // @if(isset($caisse_impayes))
+                //     <div class="table-container" style="margin-top: 20px;">
+                //         <div class="table-wrapper" style="width: 100%;">
+                //             <h4>CAISSE IMPAYÉS</h4>
+
+                //             <table class="custom-table">
+                //                 <tr>
+                //                     <th>Nom</th>
+                //                     <th>Prénom</th>
+                //                     <th>Montant</th>
+                //                 </tr>
+
+                //                 @foreach($caisse_impayes as $caisse_impaye)
+                //                     <tr>
+                //                         <td>
+                //                             <center>{{ $caisse_impaye->patient->nom }}</center>
+                //                         </td>
+                //                         <td>
+                //                             <center>{{ $caisse_impaye->patient->prenom }}</center>
+                //                         </td>
+                //                         <td>
+                //                             <center>{{ \App\Models\Outil::formatPrixToMonetaire($caisse_impaye->montant, false, false) }}</center>
+                //                         </td>
+                //                     </tr>
+                //                 @endforeach
+                //             </table>
+                //         </div>
+                //     </div>
+                // @endif
+                // dd($caisse_impayé);
                 // $latestClosureDate = DB::table('cloture_caisses')
                 // // ->select(DB::raw('MAX(date_fermeture) AS latest_date_fermeture'))
                 // // ->whereNotNull('date_fermeture')
@@ -410,7 +702,6 @@ class CaisseController extends Controller
                 // ->orderBy('id', 'asc')
                 // ->whereBetween('date_fermeture', ["2024-07-05 14:03:58", "2024-07-06 07:43:07"])
                 // ->get();
-
                 //     // PHARMACIE
                 $pharmacie = DB::table('ventes')
                 ->select(DB::raw('SUM(montant) AS montant'))
@@ -429,6 +720,8 @@ class CaisseController extends Controller
                 $results['depenses'] = $depenses;
                 $results['derniere_date_fermeture'] = $start;
                 $results['current_date'] = $end;
+                $results['numero_caisse'] = $id;
+                $results['caisse_impayes'] = $caisse_impayé;
             $pdf = PDF::loadView("pdf.situation-pdf",$results);
             return $pdf->stream();
     }
