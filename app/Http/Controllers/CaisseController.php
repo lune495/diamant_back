@@ -69,6 +69,17 @@ class CaisseController extends Controller
                 }
             }
 
+            // Au moins un acte est obligatoire (le bouton est deja bloque a l'ecran, on le verifie aussi ici)
+            if (empty($request->type_services) || !is_array($request->type_services))
+            {
+                $errors = "Choisissez au moins un acte";
+            }
+            // La remise est un montant positif
+            if ($request->remise !== null && $request->remise !== '' && (!is_numeric($request->remise) || (float) $request->remise < 0))
+            {
+                $errors = "La remise doit être un montant positif";
+            }
+
              // Si des erreurs sont présentes, retour immédiat
             if (!empty($errors)) {
                 return response()->json([
@@ -141,6 +152,16 @@ class CaisseController extends Controller
                     }
                     // Montants en francs entiers (colonnes entières en base)
                     $montant = (int) round($montant);
+                    // La remise ne peut pas couvrir tout le montant a payer par le patient
+                    $remise_demandee = (float) ($item->remise ?? 0);
+                    if ($remise_demandee > 0 && $remise_demandee >= $montant)
+                    {
+                        DB::rollback();
+                        return response()->json([
+                            'data' => null,
+                            'errors' => "La remise (" . number_format($remise_demandee, 0, ',', ' ') . " F) ne peut pas être égale ou supérieure au montant à payer (" . number_format($montant, 0, ',', ' ') . " F). Vérifiez que vous n'avez pas saisi le prix dans le champ Remise.",
+                        ], 400);
+                    }
                     $item->assurance_nom = $taux_assurance !== null ? $assurance_nom : null;
                     $item->taux_assurance = $taux_assurance;
                     $item->montant_brut = $montant_brut;
